@@ -1,0 +1,136 @@
+name: MachO
+version: $SERVICE_TAG
+description: This service analyses executable Mach-O files and provides metadata about the file.
+
+accepts: executable/mach-o
+rejects: empty|metadata/.*
+
+stage: CORE
+category: Static Analysis
+file_required: true
+timeout: 60
+enabled: true
+privileged: true
+
+heuristics:
+  - description: This file looks like a Mach-O file but fails to load
+    filetype: "executable/mach-O"
+    heur_id: 1
+    name: Invalid Mach-O look-alike
+    score: 100
+
+  # Supported by https://github.com/viper-framework/viper-modules/blob/00ee6cd2b2ad4ed278279ca9e383e48bc23a2555/elf.py#L447
+  # Supported by https://github.com/viper-framework/viper-modules/blob/00ee6cd2b2ad4ed278279ca9e383e48bc23a2555/lief.py#L363
+  - description: >-
+      This Mach-O contains at least one section with entropy > 7.5, which
+      may indicate packed or encrypted code.
+    filetype: "executable/mach-o"
+    heur_id: 2
+    name: High section entropy
+    score: 100
+
+  - description: Sample contains only a LOAD segment without any section mappings
+    filetype: "executable/mach-o/.*"
+    heur_id: 3
+    name: LOAD without section mappings
+    score: 100
+
+  # Inspired by https://github.com/viper-framework/viper-modules/blob/00ee6cd2b2ad4ed278279ca9e383e48bc23a2555/lief.py#L401
+  - description: Lief could not find a dynamic library
+    filetype: "executable/mach-o/.*"
+    heur_id: 4
+    name: No dynamic library found
+    score: 100
+
+  # Inspired by https://github.com/viper-framework/viper-modules/blob/00ee6cd2b2ad4ed278279ca9e383e48bc23a2555/lief.py#L1538
+  - description: Lief could not find a dynamic entry
+    filetype: "executable/macho-o/.*"
+    heur_id: 5
+    name: No dynamic entry found
+    score: 100
+
+  # Inspired by https://github.com/viper-framework/viper-modules/blob/00ee6cd2b2ad4ed278279ca9e383e48bc23a2555/lief.py#L1549
+  - description: Lief could not find a dynamic symbol
+    filetype: "executable/mach-o/.*"
+    heur_id: 6
+    name: No dynamic symbol found
+    score: 100
+
+  # Inspired by https://github.com/viper-framework/viper-modules/blob/00ee6cd2b2ad4ed278279ca9e383e48bc23a2555/lief.py#L1075
+  - description: Lief could not find any relocations
+    filetype: "executable/mach-o/.*"
+    heur_id: 7
+    name: No relocation found
+    score: 100
+
+  # Inspired by https://github.com/viper-framework/viper-modules/blob/00ee6cd2b2ad4ed278279ca9e383e48bc23a2555/lief.py#L426
+  - description: Lief could not find any symbols
+    filetype: "executable/mach-o/.*"
+    heur_id: 8
+    name: No symbol found
+    score: 100
+
+  - description: >-
+      This Mach-O binary contains no build information.
+      This information is typically present on benign Mach-O binaries
+    filetype: "executable/mach-o/.*"
+    heur_id: 9
+    name: No build information found
+    score: 50
+
+  - description: >-
+      This Mach-O binary appears to be missing a CODE_SIGNATURE load command.
+      This load command contains the signing / notarisation information which should
+      be present for (most) legitimate Apple applications.
+    filetype: "executable/mach-o/.*"
+    heur_id: 10
+    name: Missing Code Signing Information
+    score: 500
+
+  - heur_id: 11
+    description: >-
+      This Mach-O binary uses an identifier string which has commonly been seen
+      in malware-related binaries. This ident string can be suspicious because
+      it is short, uses random characters, or does not follow the usual reverse-DNS
+      notation.
+    filetype: "executable/mach-o/.*"
+    name: Suspicious Identifier String
+    score: 200
+
+  - heur_id: 12
+    name: Binary is Ad-Hoc Signed
+    score: 100
+    filetype: "executable/mach-o/.*"
+    description: >-
+      This Mach-O binary is signed Ad-Hoc and therefor does not have an Apple Developer
+      certificate tied to it. This makes it difficult to determine the developer and legitimacy
+      of the Mach-O.
+
+  - heur_id: 13
+    name: Non-Platform Binary Claims Platform Bit
+    score: 800
+    filetype: "executable/mach-o/.*"
+    description: >-
+      This Mach-O has the platform bit set but its identifier does not match that of expected Apple
+      binaries (i.e. com.apple.xyz). It is possible that this binary is trying to impersonate a platform binary.
+
+  - heur_id: 14
+    name: Suspicious dylib current version (0.0.0)
+    score: 200
+    filetype: "executable/mach-o/.*"
+    description: >-
+      This Mach-O has a dylib current_version version number which is set to all zeros (0.0.0). This is not a
+      version seen within legitimate Mach-Os, which commonly start at 1.0.0 or have a higher version number.
+
+  - heur_id: 15
+    name: Suspicious dylib compatibility version (0.0.0)
+    score: 200
+    filetype: "executable/mach-o/.*"
+    description:
+      This Mach-O has a dylib compatibility_version version number which is set to all zeros (0.0.0). This is not a
+      version seen within legitimate Mach-Os, which commonly start at 1.0.0 or have a higher version number.
+
+docker_config:
+  image: ${REGISTRY}/assemblyline-service-macho:$SERVICE_TAG
+  cpu_cores: 1.0
+  ram_mb: 1024
